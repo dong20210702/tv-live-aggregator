@@ -66,7 +66,7 @@ PROBER_OK_KBPS = 8000
 # 反推可靠得多——后者把「源站慢」和「探测机慢」混在一起，分不开。
 CALIBRATION_URLS = [
     "https://speed.cloudflare.com/__down?bytes=1048576",
-    "https://cdn.jsdelivr.net/gh/dong20210702/tv-live-aggregator@main/output/live.m3u",
+    # 注意：不要在此处引用自建订阅地址，避免地址进入公开仓库被检索传播。
 ]
 CALIBRATION_TIMEOUT = 8.0
 # 增量合并：一个频道至少要有这么多条可选源，不足时用上一轮的源补位
@@ -1019,6 +1019,29 @@ def build_channels(entries, per_channel):
     return channels
 
 
+def line_alias(s, idx):
+    """给线路生成可读别名，写入 m3u 的 URL$别名。
+
+    WebHTV/FongMi 的 Channel.getCurrent() 会 split("$")[0] 取真实 URL 播放，
+    LiveLineAdapter 则显示 "$" 后的文字代替「线路 N」——所以别名只影响显示，不影响播放。
+    别名要短（切换列表窄）且能区分质量：优先级 + 清晰度 + 首包延迟。
+    """
+    if idx == 0:
+        tag = "★首选"
+    else:
+        tag = f"备{idx}"
+    q = s.quality or (f"{s.res_h}P" if s.res_h else "")
+    delay = s.seg_ttfb_ms or s.ttfb_ms
+    d = f"{delay}ms" if delay else "?"
+    parts = [tag]
+    if q:
+        parts.append(q)
+    parts.append(d)
+    if not s.bw_ok:
+        parts.append("带宽紧")
+    return "·".join(parts).replace("$", "").replace(",", "").replace("\n", "")
+
+
 def write_outputs(channels, meta, out_dir):
     os.makedirs(out_dir, exist_ok=True)
     m3u = ["#EXTM3U"]
@@ -1036,9 +1059,10 @@ def write_outputs(channels, meta, out_dir):
                 "height": s.res_h, "score": s.score, "stale": s.stale,
             } for s in ch["sources"]],
         })
-        for s in ch["sources"]:
+        for idx, s in enumerate(ch["sources"]):
             m3u.append(f'#EXTINF:-1 tvg-name="{ch["name"]}" group-title="{g}",{ch["name"]}')
-            m3u.append(s.url)
+            # 追加 $别名：WebHTV 线路切换列表显示别名，播放时自动取 "$" 前的真实 URL
+            m3u.append(f'{s.url}${line_alias(s, idx)}')
     for g in GROUPS:
         if g not in groups_json:
             continue
