@@ -5,7 +5,7 @@
   "parses": [],
   "lives": [
     {
-      "name": "自动择优-CDN",
+      "name": "自动择优·CDN",
       "url": "https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/output/live.m3u",
       "type": 0,
       "playerType": 1,
@@ -14,7 +14,7 @@
       "timeout": 15
     },
     {
-      "name": "自动择优-Raw",
+      "name": "自动择优·Raw",
       "url": "https://raw.githubusercontent.com/<用户名>/<仓库名>/main/output/live.m3u",
       "type": 0,
       "playerType": 1,
@@ -23,7 +23,7 @@
       "timeout": 15
     },
     {
-      "name": "自动择优-TXT",
+      "name": "自动择优·TXT",
       "url": "https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/output/live.txt",
       "type": 0,
       "playerType": 1,
