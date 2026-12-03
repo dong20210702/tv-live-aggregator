@@ -1,12 +1,12 @@
 {
-  "logo": "https://cdn.jsdelivr.net/gh/dong20210702/tv-live-aggregator@main/logo.png",
+  "logo": "https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/logo.png",
   "notice": "自动抓源择优直播 · 每6小时更新 · 首条为最低延迟线路，失效自动切备选",
   "sites": [],
   "parses": [],
   "lives": [
     {
       "name": "自动择优-CDN",
-      "url": "https://cdn.jsdelivr.net/gh/dong20210702/tv-live-aggregator@main/output/live.m3u",
+      "url": "https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/output/live.m3u",
       "type": 0,
       "playerType": 1,
       "epg": "https://epg.pw/xmltv/epg_CN.xml",
@@ -15,7 +15,7 @@
     },
     {
       "name": "自动择优-Raw",
-      "url": "https://raw.githubusercontent.com/dong20210702/tv-live-aggregator/main/output/live.m3u",
+      "url": "https://raw.githubusercontent.com/<用户名>/<仓库名>/main/output/live.m3u",
       "type": 0,
       "playerType": 1,
       "epg": "https://epg.pw/xmltv/epg_CN.xml",
@@ -24,7 +24,7 @@
     },
     {
       "name": "自动择优-TXT",
-      "url": "https://cdn.jsdelivr.net/gh/dong20210702/tv-live-aggregator@main/output/live.txt",
+      "url": "https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/output/live.txt",
       "type": 0,
       "playerType": 1,
       "epg": "https://epg.pw/xmltv/epg_CN.xml",
