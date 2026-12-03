@@ -1,34 +1,47 @@
 {
-  "logo": "https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/logo.png",
-  "notice": "自动抓源择优直播 · 每6小时更新 · 首条为最低延迟线路，失效自动切备选",
+  "logo": "https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/logo/{name}.png",
+  "notice": "首条纯净高清秒开 · 可切换全量/体育 · 备用TXT抗封锁 · 每6小时更新",
   "sites": [],
   "parses": [],
   "lives": [
     {
-      "name": "自动择优·CDN",
+      "name": "①纯净·1080P秒开",
+      "url": "https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/output/live_pure.m3u",
+      "type": 0,
+      "playerType": 1,
+      "logo": "https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/logo/{name}.png",
+      "epg": "https://epg.pw/xmltv/epg_{name}.xml",
+      "ua": "okhttp/4.12.0",
+      "timeout": 8
+    },
+    {
+      "name": "②全量·含标清",
       "url": "https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/output/live.m3u",
       "type": 0,
       "playerType": 1,
-      "epg": "https://epg.pw/xmltv/epg_CN.xml",
+      "logo": "https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/logo/{name}.png",
+      "epg": "https://epg.pw/xmltv/epg_{name}.xml",
       "ua": "okhttp/4.12.0",
-      "timeout": 15
+      "timeout": 10
     },
     {
-      "name": "自动择优·Raw",
-      "url": "https://raw.githubusercontent.com/<用户名>/<仓库名>/main/output/live.m3u",
+      "name": "③体育专版",
+      "url": "https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/output/live_sports.m3u",
       "type": 0,
       "playerType": 1,
-      "epg": "https://epg.pw/xmltv/epg_CN.xml",
+      "logo": "https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/logo/{name}.png",
+      "epg": "https://epg.pw/xmltv/epg_{name}.xml",
       "ua": "okhttp/4.12.0",
-      "timeout": 15
+      "timeout": 10
     },
     {
-      "name": "自动择优·TXT",
-      "url": "https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/output/live.txt",
+      "name": "④TXT备用·抗CDN故障",
+      "url": "https://raw.githubusercontent.com/<用户名>/<仓库名>/main/output/live.txt",
       "type": 0,
       "playerType": 1,
-      "epg": "https://epg.pw/xmltv/epg_CN.xml",
-      "timeout": 15
+      "logo": "https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/logo/{name}.png",
+      "epg": "https://epg.pw/xmltv/epg_{name}.xml",
+      "timeout": 10
     }
   ],
   "flags": []
