@@ -35,8 +35,8 @@
       "timeout": 10
     },
     {
-      "name": "④TXT备用·抗CDN故障",
-      "url": "https://raw.githubusercontent.com/dong20210702/tv-live-aggregator/main/output/live.txt",
+      "name": "④TXT备用·文本格式",
+      "url": "https://cdn.jsdelivr.net/gh/dong20210702/tv-live-aggregator@main/output/live.txt",
       "type": 0,
       "playerType": 1,
       "logo": "https://cdn.jsdelivr.net/gh/dong20210702/tv-live-aggregator@main/logo/{name}.png",
