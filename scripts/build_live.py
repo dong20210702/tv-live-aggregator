@@ -81,7 +81,7 @@ UA = "okhttp/4.12.0"          # 原版探测使用的 UA
 # 原版上限 10000，但那是手机端一屏展示的量级。放到服务端后实测 10000 条探测仅耗
 # 135s（预算 900s），而种子总量已到 1.8 万条，旧上限会把后半批种子整组挤掉。
 MAX_ENTRIES = 30000
-MAX_PER_CHANNEL = 5          # UI 中单频道最多显示 5 条
+MAX_PER_CHANNEL = 8          # UI 中单频道最多显示 8 条（备选更充足，不增加探测量）
 
 DEFAULT_PROBE_WORKERS = 128
 DEFAULT_FETCH_WORKERS = 16
