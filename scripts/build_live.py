@@ -89,6 +89,17 @@ DEFAULT_PROBE_BUDGET = 900.0 # 原版探测总预算 900s
 
 GROUPS = ["央视频道", "卫视频道", "地方频道", "影视频道", "体育频道", "少儿频道", "港澳台", "其他"]
 
+# 安全合并：纯净模式 + 画质优先排序新增配置
+# 输出分组优先级（央视 → 卫视 → 4K/高清 → 地方 → 体育 → 少儿 → 港澳台 → 其他）
+GROUP_PRIORITY = ["央视频道", "卫视频道", "4K/高清", "地方频道",
+                  "体育频道", "少儿频道", "港澳台", "其他"]
+# 频道名黑名单关键词（不区分大小写），命中即剔除广告/占位频道
+AD_KEYWORDS_RE = re.compile(r"测试|广告|加群|赞助|购物|备用|福利", re.IGNORECASE)
+# 慢高清降级：分辨率 >=1080 但首包超过此值，按 720P 参与排序
+HD_DELAY_CAP_MS = 1500
+# 纯净版门槛：1080P+ 且首包 <=1000ms 且吞吐 >=5Mbps(5000kbps)
+PURE_MIN_HEIGHT, PURE_MAX_TTFB_MS, PURE_MIN_KBPS = 1080, 1000, 5000
+
 STD_CCTV = [f"CCTV-{i}" for i in range(1, 18)]
 STD_CCTV.insert(STD_CCTV.index("CCTV-5") + 1, "CCTV-5+")
 STD_CCTV.append("CGTN")
@@ -435,6 +446,28 @@ def parse_txt(text):
         if name and looks_url(url):
             out.append(Entry(name=name, url=prepare_url(url), group=group))
     return out
+
+
+def is_blacklisted(e):
+    """纯净过滤：解析后、排序前剔除广告占位频道 / IPv6 地址 / 连续失效死链。
+
+    - 频道名命中黑名单关键词（测试/广告/加群/赞助/购物/备用/福利，忽略大小写）
+    - URL 同时含 '[' 与 ']'（IPv6 字面量，IPv4 用户不兼容）
+    - e.stale 为 True 且上一轮已标记（现有 stale 为 bool；连续失效轮次由 src.dead_streak 提供，
+      这里兼容 bool 与 int：int(True)=1 <2 不会被误杀，int 类型 >=2 才剔除）
+    """
+    if AD_KEYWORDS_RE.search(e.name or ""):
+        return True
+    if "[" in e.url and "]" in e.url:
+        return True
+    streak = getattr(e, "dead_streak", 0) or 0
+    try:
+        streak = int(streak)
+    except (TypeError, ValueError):
+        streak = 0
+    if streak >= 2:
+        return True
+    return False
 
 
 def parse_list(text):
@@ -958,22 +991,22 @@ def apply_bandwidth_judgement(entries, prober_kbps=0):
 
 
 def rank_key(s):
-    """排序：带宽达标优先 -> 综合评分高 -> 分片延时低。
+    """稳健版画质优先排序（可直接用于 sorted/pick_sources）。
 
-    分两段排，因为「都达标」和「都不达标」要的答案正好相反：
-
-      - 达标段：用 score（延时 40 + 码率/分辨率 35 的原版加权），两头都照顾。
-        试过纯延时优先，结果是把结果全推成 480P（480P 首条源 318 -> 1235），
-        卡顿治了、清晰度塌了，不可取。
-      - 不达标段：改用「实测吞吐 / 该源自己的码率」比值降序。一个频道所有源都
-        带不动时，按 score 排会继续把高码率那条顶到最前面——那恰恰是最容易卡死的。
-        这时该选「相对最接近自己码率」的那条，才真有希望播出来。
+    优先级（tuple 从左到右）：
+      ① 健康度：throughput < 2000kbps(≈2Mbps) 或 首包 > 3000ms → 置底；
+         保留原 bw_ok 语义：达标段 0、带宽不足段 1，避免带不动的高码率源霸占首选。
+      ② 有效分辨率高度降序（用负值实现 4K>1080P>720P>标清）；
+         慢高清降级：res_h>=1080 但首包 > HD_DELAY_CAP_MS(1500ms) 的源按 720 计算，
+         防止「4K 但卡 2 秒」挤占「720P 但 200ms 出画面」的快源。
+      ③ 首包 TTFB 升序：同分辨率下延迟低的在前。
     """
-    if s.bw_ok:
-        return (0, -s.score, s.seg_ttfb_ms or s.ttfb_ms or 99999)
-    want = expected_kbps(s)
-    ratio = (s.throughput / want) if (want and s.throughput) else 0.0
-    return (1, -ratio, s.seg_ttfb_ms or s.ttfb_ms or 99999)
+    delay = s.seg_ttfb_ms or s.ttfb_ms or 99999
+    height = s.res_h or height_of(s.quality)
+    if height >= 1080 and delay > HD_DELAY_CAP_MS:
+        height = 720                      # 慢高清降级
+    unhealthy = 0 if (s.bw_ok and (s.throughput or 0) >= 2000 and delay <= 3000) else 1
+    return (unhealthy, -height, delay)
 
 
 def pick_sources(srcs, limit):
@@ -1042,9 +1075,83 @@ def line_alias(s, idx):
     return "·".join(parts).replace("$", "").replace(",", "").replace("\n", "")
 
 
+def output_group(ch):
+    """把现有 8 组归并到输出优先级 5+ 组：
+    央视/卫视等类型组保留；其余组里存在 1080P+ 源的升入「4K/高清」。"""
+    g = ch["group"]
+    if g in ("央视频道", "卫视频道", "体育频道", "少儿频道", "港澳台"):
+        return g
+    if any((s.res_h or height_of(s.quality) or 0) >= 1080 for s in ch["sources"]):
+        return "4K/高清"
+    return g if g in GROUP_PRIORITY else "其他"
+
+
+def _group_rank(g):
+    return GROUP_PRIORITY.index(g) if g in GROUP_PRIORITY else len(GROUP_PRIORITY)
+
+
+def _render_m3u(channels, path):
+    """通用 M3U 渲染：tvg-name + group-title + tvg-chno + $别名。"""
+    lines = ["#EXTM3U"]
+    chno, counter = {}, {}
+    for ch in channels:
+        g = ch["group"]
+        key = (g, ch["name"])
+        if key not in chno:
+            n = counter.get(g, 0) + 1
+            counter[g] = n
+            chno[key] = n
+        for idx, s in enumerate(ch["sources"]):
+            lines.append(f'#EXTINF:-1 tvg-chno="{chno[key]}" '
+                         f'tvg-name="{ch["name"]}" group-title="{g}",{ch["name"]}')
+            lines.append(f'{s.url}${line_alias(s, idx)}')
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+
+
 def write_outputs(channels, meta, out_dir):
+    """安全合并版：保留 channels/carry 结构，按 GROUP_PRIORITY 重排，输出 5 个文件。
+
+      live.m3u       —— 全量版（所有清洗后的源；替代原单文件 live.m3u）
+      live_pure.m3u  —— 纯净版（1080P+ 且首包<=1000ms 且吞吐>=5000kbps）
+      live_sports.m3u—— 体育专版（原始 group == 体育频道）
+      live.txt       —— TVBox 分组格式，按新分组优先级排序
+      live.json      —— 接口端 UI 数据源状态，含 variants 统计
+    """
     os.makedirs(out_dir, exist_ok=True)
-    m3u = ["#EXTM3U"]
+
+    # 预过滤：对每条 source 再跑一次黑名单（解析层已过滤，这里是 carry/增量兜底）
+    for ch in channels:
+        ch["sources"] = [s for s in ch["sources"] if not is_blacklisted(s)]
+    channels = [ch for ch in channels if ch["sources"]]
+
+    # 分组重排 + 频道自然序（沿用现有 classify 的分类结果）
+    for ch in channels:
+        ch["group"] = output_group(ch)
+    channels.sort(key=lambda c: (_group_rank(c["group"]), natural_key(c["name"])))
+
+    # ① 全量版
+    _render_m3u(channels, os.path.join(out_dir, "live.m3u"))
+
+    # ② 纯净版
+    pure = []
+    for ch in channels:
+        srcs = [s for s in ch["sources"]
+                if (s.res_h or height_of(s.quality) or 0) >= PURE_MIN_HEIGHT
+                and (s.seg_ttfb_ms or s.ttfb_ms or 99999) <= PURE_MAX_TTFB_MS
+                and (s.throughput or 0) >= PURE_MIN_KBPS]
+        if srcs:
+            pure.append({"group": ch["group"], "name": ch["name"], "sources": srcs})
+    _render_m3u(pure, os.path.join(out_dir, "live_pure.m3u"))
+
+    # ③ 体育专版（用原始分类前的体育频道判断——分组重排已改 group，
+    #    这里按频道名关键词兜底识别，避免漏掉被并入 4K/高清 的体育源）
+    sports = [ch for ch in channels
+              if "体育" in ch["group"] or any(
+                  k in ch["name"] for k in ("体育", "赛事", "NBA", "CBA", "足球", "篮球"))]
+    _render_m3u(sports, os.path.join(out_dir, "live_sports.m3u"))
+
+    # ④ TXT（TVBox）：按新分组优先级，group-title 用归并后的组名
     txt = []
     groups_json = {}
     for ch in channels:
@@ -1059,24 +1166,24 @@ def write_outputs(channels, meta, out_dir):
                 "height": s.res_h, "score": s.score, "stale": s.stale,
             } for s in ch["sources"]],
         })
-        for idx, s in enumerate(ch["sources"]):
-            m3u.append(f'#EXTINF:-1 tvg-name="{ch["name"]}" group-title="{g}",{ch["name"]}')
-            # 追加 $别名：WebHTV 线路切换列表显示别名，播放时自动取 "$" 前的真实 URL
-            m3u.append(f'{s.url}${line_alias(s, idx)}')
-    for g in GROUPS:
+    for g in GROUP_PRIORITY:
         if g not in groups_json:
             continue
         txt.append(f"{g},#genre#")
         for ch in groups_json[g]:
             for src in ch["sources"]:
                 txt.append(f'{ch["name"]},{src["url"]}')
-
-    with open(os.path.join(out_dir, "live.m3u"), "w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join(m3u) + "\n")
     with open(os.path.join(out_dir, "live.txt"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(txt) + "\n")
-    payload = {"meta": meta, "groups": [{"group": g, "channels": groups_json[g]}
-                                        for g in GROUPS if g in groups_json]}
+
+    # ⑤ JSON：接口端 UI 状态，groups 也按新分组优先级，附 variants 统计
+    meta = dict(meta)
+    meta["variants"] = {
+        "live": len(channels), "pure": len(pure), "sports": len(sports),
+    }
+    payload = {"meta": meta,
+               "groups": [{"group": g, "channels": groups_json[g]}
+                          for g in GROUP_PRIORITY if g in groups_json]}
     with open(os.path.join(out_dir, "live.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(payload, f, ensure_ascii=False, indent=1)
 
@@ -1113,8 +1220,13 @@ def main():
     lists_ok = sum(1 for r in results if r)
 
     entries, entries_total, dropped = allocate_entries(results, args.max_entries)
+    # 安全合并：纯净过滤（解析后、排序前）——剔除广告占位/IPv6/连续死链，减少无效探测
+    before_pure = len(entries)
+    entries = [e for e in entries if not is_blacklisted(e)]
+    pure_dropped = before_pure - len(entries)
+    dropped += pure_dropped
     log(f"== 去重后 {entries_total} 条，取 {len(entries)} 条探测，"
-        f"丢弃 {dropped} 条，列表成功 {lists_ok}/{len(seeds)}")
+        f"丢弃 {dropped} 条（其中纯净过滤 {pure_dropped}），列表成功 {lists_ok}/{len(seeds)}")
 
     # 增量合并：把上一轮的源也拉回来重测。通过的当正常源（顺带拾回上游删掉的
     # 漏网之鱼），没通过的留着兜底——否则上游抖一次，频道就从输出里整条消失。
@@ -1183,7 +1295,8 @@ def main():
         "carried_sources": carried_src,
     }
     write_outputs(channels, meta, args.out)
-    log(f"== 完成：{len(channels)} 个频道，写入 {args.out}/live.m3u|live.txt|live.json")
+    log(f"== 完成：{len(channels)} 个频道，写入 {args.out}/"
+        "live.m3u|live_pure.m3u|live_sports.m3u|live.txt|live.json")
 
 
 if __name__ == "__main__":

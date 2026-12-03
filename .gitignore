@@ -1,0 +1,9 @@
+# 私人可用配置：填真实订阅地址，仅供本地使用，绝不推送到公开仓库
+webhtv-private.json
+
+# 临时推送脚本 / 本地生成物
+push_*.py
+*.tmp
+
+__pycache__/
+*.pyc
