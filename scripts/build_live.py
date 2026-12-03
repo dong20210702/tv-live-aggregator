@@ -931,7 +931,10 @@ def apply_bandwidth_judgement(entries, prober_kbps=0):
     """
     vals = sorted(e.throughput for e in entries if e.ok and e.throughput > 0)
     if len(vals) < 30:
-        return 0
+        # 必须返回与正常分支一致的三元组：调用方按 (demoted, absolute, basis) 解包。
+        # 上游大面积失效或小规模联调时可用样本可能不足 30，旧版在此 return 0 会直接
+        # 抛 TypeError，导致定时任务中断、接口停止更新。
+        return 0, False, f"样本不足({len(vals)}<30)"
     med = vals[len(vals) // 2]
     if prober_kbps > 0:
         prober_fast = prober_kbps >= PROBER_OK_KBPS
