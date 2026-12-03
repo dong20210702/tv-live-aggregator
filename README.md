@@ -11,10 +11,10 @@
 [WebHTV](https://github.com/Silent1566/webhtv) 是基于 FongMi TV 的开源播放器，手机竖屏 / TV 横屏双端、无广告、无内置源。
 
 1. 安装 WebHTV（手机端 / TV 端皆可，见其 Releases）。
-2. 在「设置 → 配置地址」填入本仓库的 `webhtv.json`：
+2. 在「设置 → 配置地址」填入你自己仓库的 `webhtv.json` 地址（把占位符换成你的用户名和仓库名）：
 
 ```
-https://cdn.jsdelivr.net/gh/dong20210702/tv-live-aggregator@main/webhtv.json
+https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/webhtv.json
 ```
 
 3. 确定后进入「直播」页，即出现 8 个分组的频道列表，打开任意频道即播首条最优线路。
@@ -25,14 +25,14 @@ https://cdn.jsdelivr.net/gh/dong20210702/tv-live-aggregator@main/webhtv.json
 
 只订阅直播源时，直接填 m3u 地址即可：
 
-| 格式 | 地址 |
+| 格式 | 地址（把 `<用户名>` `<仓库名>` 换成你自己的） |
 |---|---|
-| M3U（CDN，推荐国内） | `https://cdn.jsdelivr.net/gh/dong20210702/tv-live-aggregator@main/output/live.m3u` |
-| M3U（Raw 直连） | `https://raw.githubusercontent.com/dong20210702/tv-live-aggregator/main/output/live.m3u` |
-| TXT（分组格式） | `https://cdn.jsdelivr.net/gh/dong20210702/tv-live-aggregator@main/output/live.txt` |
-| JSON（含清晰度/首包/评分） | `https://cdn.jsdelivr.net/gh/dong20210702/tv-live-aggregator@main/output/live.json` |
+| M3U（CDN，推荐国内） | `https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/output/live.m3u` |
+| M3U（Raw 直连） | `https://raw.githubusercontent.com/<用户名>/<仓库名>/main/output/live.m3u` |
+| TXT（分组格式） | `https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/output/live.txt` |
+| JSON（含清晰度/首包/评分） | `https://cdn.jsdelivr.net/gh/<用户名>/<仓库名>@main/output/live.json` |
 
-地址固定不变，内容每 6 小时由定时任务刷新。
+地址固定不变，内容每 6 小时由定时任务刷新。请自行替换占位符，不要用他人的仓库地址。
 
 ## 三、工作原理
 
